@@ -11,6 +11,13 @@ import os
 from typing import IO, Any, Dict, List, Literal, Optional, Tuple, TypedDict, Union
 
 __all__ = [
+    "OfferDemographics",
+    "OfferAnalyticsDay",
+    "AudienceSplit",
+    "AudienceGroup",
+    "AudienceGenderTotal",
+    "AudienceGender",
+    "AgeGroup",
     "AnalyticsInterval",
     "AnalyticsParams",
     "ButtonPreset",
@@ -287,6 +294,51 @@ class OfferAnalyticsMetrics(TypedDict, total=False):
     clicks: int
 
 
+class OfferAnalyticsDay(TypedDict, total=False):
+    """Views and clicks on one calendar day, in the analytics' ``time_zone``."""
+
+    date: str
+    views: int
+    clicks: int
+
+
+AgeGroup = Literal["18-24", "25-34", "35-44", "45-54", "55-64", "65+"]
+AudienceGender = Literal["Female", "Male", "Non-binary"]
+
+
+class AudienceGroup(TypedDict, total=False):
+    """One age group and gender. ``count`` is ``None`` when the group is hidden."""
+
+    age_group: AgeGroup
+    gender: AudienceGender
+    count: Optional[int]
+    hidden: bool
+
+
+class AudienceGenderTotal(TypedDict, total=False):
+    """One gender's total over the groups shown (hidden groups are left out)."""
+
+    gender: AudienceGender
+    count: int
+
+
+class AudienceSplit(TypedDict, total=False):
+    """Views (or clicks) by age group and gender."""
+
+    total: int
+    has_hidden_groups: bool
+    by_gender: List[AudienceGenderTotal]
+    groups: List[AudienceGroup]
+
+
+class OfferDemographics(TypedDict, total=False):
+    """The age-group and gender split. Groups smaller than ``min_group_size`` are hidden."""
+
+    min_group_size: int
+    views: AudienceSplit
+    clicks: AudienceSplit
+
+
 class OfferAnalytics(TypedDict, total=False):
     offer_id: int
     interval: str
@@ -294,6 +346,9 @@ class OfferAnalytics(TypedDict, total=False):
     end_datetime: str
     status: str
     metrics: OfferAnalyticsMetrics
+    time_zone: str
+    by_day: List[OfferAnalyticsDay]
+    demographics: OfferDemographics
 
 
 # --------------------------------------------------------------------------

@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 import pytest
 
-from agilis_ads import Agilis
+from agilis_ads import Agilis, NotFoundError, __version__
 
 from .conftest import FakeApi, file_parts, form_fields, json_body
 
@@ -32,6 +32,7 @@ SIMPLE_OPERATIONS: list[tuple[str, Call, str, str, dict[str, str]]] = [
         "/offers",
         {"environment": "TEST", "limit": "50", "offer_status": "active"},
     ),
+    ("offers.get", lambda c: c.offers.get(45), "GET", "/offers/45", {}),
     ("offers.pause", lambda c: c.offers.pause(45), "POST", "/offers/45/pause", {}),
     ("offers.resume", lambda c: c.offers.resume(45), "POST", "/offers/45/resume", {}),
     (
@@ -249,7 +250,7 @@ def test_json_operation(
 def test_every_operation_is_covered() -> None:
     names = {op[0].split(" ")[0] for op in SIMPLE_OPERATIONS + JSON_OPERATIONS}
     names |= {"offers.create", "events.preview", "events.publish", "events.edit"}
-    assert len(names) == 31  # every operation in the OpenAPI document
+    assert len(names) == 32  # every operation in the OpenAPI document
 
 
 def test_common_headers(client: Agilis, api: FakeApi) -> None:
@@ -258,7 +259,8 @@ def test_common_headers(client: Agilis, api: FakeApi) -> None:
     assert headers["x-api-key"] == "pk_test_0123456789abcdefSECRET"
     assert headers["accept"] == "application/json"
     assert re.fullmatch(
-        r"agilis-ads-python/0\.1\.0 \(\w+ \d+\.\d+\.\d+\S*\)", headers["user-agent"]
+        rf"agilis-ads-python/{re.escape(__version__)} \(\w+ \d+\.\d+\.\d+\S*\)",
+        headers["user-agent"],
     )
     assert "authorization" not in headers
     assert "pk_test_" not in str(api.last.url)
@@ -480,3 +482,66 @@ def test_response_is_the_parsed_json_with_unknown_fields(client: Agilis, api: Fa
     result = client.categories.list()
     assert result["categories"][0]["category_name"] == "Retail"
     assert result["new_field"] == 7  # type: ignore[typeddict-item]
+
+
+def test_offers_get_returns_the_offer(client: Agilis, api: FakeApi) -> None:
+    api.add(
+        httpx.Response(200, json={"offer_id": 45, "title": "20% off", "offer_status": "Active"})
+    )
+    offer = client.offers.get(45)
+    assert api.last.method == "GET"
+    assert api.last.url.path == "/offers/45"
+    assert offer["offer_id"] == 45
+    assert offer["offer_status"] == "Active"
+
+
+def test_offers_get_not_found(client: Agilis, api: FakeApi) -> None:
+    api.add(httpx.Response(404, json={"return_code": "E1", "message": "Offer not found"}))
+    with pytest.raises(NotFoundError) as caught:
+        client.offers.get(999)
+    assert caught.value.return_code == "E1"
+
+
+def _split(groups: list[dict[str, Any]], total: int, hidden: bool) -> dict[str, Any]:
+    return {
+        "total": total,
+        "has_hidden_groups": hidden,
+        "by_gender": [{"gender": "Female", "count": total}],
+        "groups": groups,
+    }
+
+
+def test_offers_analytics_by_day_and_demographics(client: Agilis, api: FakeApi) -> None:
+    groups: list[dict[str, Any]] = [
+        {"age_group": "25-34", "gender": "Female", "count": 12, "hidden": False},
+        {"age_group": "25-34", "gender": "Male", "count": None, "hidden": True},
+    ]
+    api.add(
+        httpx.Response(
+            200,
+            json={
+                "offer_id": 45,
+                "interval": "7d",
+                "status": "Active",
+                "metrics": {"views": 20, "clicks": 3},
+                "time_zone": "Europe/London",
+                "by_day": [
+                    {"date": "2026-11-28", "views": 8, "clicks": 1},
+                    {"date": "2026-11-29", "views": 12, "clicks": 2},
+                ],
+                "demographics": {
+                    "min_group_size": 5,
+                    "views": _split(groups, 12, True),
+                    "clicks": _split([], 0, False),
+                },
+            },
+        )
+    )
+    result = client.offers.analytics(45, {"interval": "7d"})
+    assert result["time_zone"] == "Europe/London"
+    assert sum(day["views"] for day in result["by_day"]) == result["metrics"]["views"]
+    views = result["demographics"]["views"]
+    assert result["demographics"]["min_group_size"] == 5
+    assert views["has_hidden_groups"] is True
+    hidden = [g for g in views["groups"] if g["hidden"]]
+    assert hidden[0]["count"] is None

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "agilis-ads"
 dynamic = ["version"]
-description = "The official Python SDK for the Agilis Advertising REST API: Offers, Events and webhooks."
+description = "Agilis Advertising API: the official Python SDK by Agilis Dating Ltd, for businesses and agencies managing local Offers and Events."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -31,7 +31,7 @@ dependencies = ["httpx>=0.25,<1"]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "build>=1.2"]
 
 [project.urls]
-Homepage = "https://github.com/agilisdating/agilis-ads-python"
+Homepage = "https://www.agilis.dating/business/developers/sdks"
 Documentation = "https://www.agilis.dating/api-doc"
 Source = "https://github.com/agilisdating/agilis-ads-python"
 Issues = "https://github.com/agilisdating/agilis-ads-python/issues"

@@ -1,8 +1,20 @@
-# Agilis Advertising API: Python SDK
+# Agilis Advertising API for Python
 
-The official Python library for the [Agilis Advertising REST API](https://www.agilis.dating/api-doc): create and manage Offers and Events, read their results, and receive webhooks.
+The official Python library for the Agilis Advertising API, by Agilis Dating Ltd. The API is for approved businesses and agencies: create and manage local Offers and Events, estimate prices, read aggregated results and receive webhooks. It gives no access to member profiles, messages or any information that identifies a member.
 
-- Python 3.10 or newer, with [`httpx`](https://www.python-httpx.org/) as the only dependency
+- Source: https://github.com/agilisdating/agilis-ads-python
+- Developer hub: https://www.agilis.dating/business/developers
+- SDKs: https://www.agilis.dating/business/developers/sdks
+- MCP server for AI assistants: https://www.agilis.dating/business/developers/mcp
+- API reference: https://www.agilis.dating/api-doc (OpenAPI: https://www.agilis.dating/openapi.json)
+- Change log: [CHANGELOG.md](CHANGELOG.md), and the API change log at https://www.agilis.dating/api-doc/changelog
+- Licence: [MIT](LICENSE)
+- Support: help@agilis.dating
+- Status: https://status.agilis.dating
+
+## Requirements
+
+- Python 3.10 or later (tested on 3.10 and 3.13), with [`httpx`](https://www.python-httpx.org/) as the only dependency
 - Fully typed (`TypedDict` parameters and responses, `py.typed`)
 - Retries with backoff, idempotency keys, cursor pagination and webhook signature checks built in
 
@@ -24,41 +36,17 @@ export AGILIS_API_KEY=pk_test_...
 from agilis_ads import Agilis
 
 client = Agilis()  # reads AGILIS_API_KEY
-
 print(client.mode)  # "test" or "live", decided by the key
 
-for category in client.categories.list()["categories"]:
-    print(category["category_id"], category["category_name"])
-
-estimate = client.offers.estimate_price(
-    {
-        "start_datetime": "2027-07-10T08:00:00Z",
-        "end_datetime": "2027-07-12T20:30:00Z",
-        "location": [51.5074, -0.1278],
-        "radius": 10,
-    }
-)
-print(estimate["estimated_cost"], estimate["currency"])
-
-# dry_run=True checks everything and says what it would cost, without creating anything.
-result = client.offers.create(
-    {
-        "category_id": 1,
-        "title": "20% off summer sale",
-        "description": "Discount valid through July",
-        "push_notification_title": "20% off this summer",
-        "push_notification_message": "Show this at the till for 20% off everything.",
-        "url": "https://example.com/offer",
-        "image": "offer.png",
-        "location": [51.5074, -0.1278],
-        "radius": 10,
-        "start_datetime": "2027-07-10T08:00:00Z",
-        "expiry_datetime": "2027-07-12T20:30:00Z",
-        "payment_method": "B",
-    },
-    dry_run=True,
-)
+result = client.categories.list()
+print(len(result["categories"]))
 ```
+
+The Test-mode integration tests make these same calls on every pull request. More in [`examples/`](examples): a Test-mode tour and a webhook receiver.
+
+## Live mode
+
+With a Live key (`pk_live_`) changes are real: members see your Offers and Events, and creating an Offer or publishing an Event is paid from the balance of the person who owns the API key. The Organisation balance in the Ad Portal is everyone's balances added together, not a shared wallet. Card payment is available for Offers only, through a payment link sent by email.
 
 Operations that take an `environment` (`TEST` or `LIVE`) fill it in from the key when you leave it out. To make sure a script never runs against Live:
 
@@ -67,7 +55,51 @@ if client.mode != "test":
     raise SystemExit("Use a Test-mode key")
 ```
 
-More in [`examples/`](examples): a Test-mode tour and a webhook receiver.
+## Errors
+
+Every error is an `agilis_ads.AgilisError` with `http_status`, `return_code`, `message`, `body` (the parsed response) and `headers`.
+
+| Error | When |
+|---|---|
+| `AuthenticationError` | HTTP 401 (or no API key) |
+| `agilis_ads.PermissionError` | HTTP 403 |
+| `NotFoundError` | HTTP 404 |
+| `ConflictError` | HTTP 409 |
+| `InvalidRequestError` | HTTP 400 or 422, or HTTP 200 with a `return_code` starting with `E` |
+| `RateLimitError` | HTTP 429; `retry_after` holds the seconds to wait |
+| `ApiError` | HTTP 5xx and anything else unexpected |
+| `agilis_ads.ConnectionError` | no response: the connection failed or timed out |
+| `SignatureVerificationError` | a webhook could not be verified |
+
+`PermissionError` and `ConnectionError` share their names with Python built-ins, so use them through the package (`agilis_ads.PermissionError`) rather than importing them by name.
+
+Some refusals arrive as HTTP 200 with an `E` code, for example `E3` when the balance is too low. They raise `InvalidRequestError` with `http_status` 200. Return codes are scoped to each endpoint; the [API reference](https://www.agilis.dating/api-doc) lists them.
+
+```python
+import agilis_ads
+
+try:
+    client.offers.create(params)
+except agilis_ads.InvalidRequestError as error:
+    print("Refused:", error.return_code, error.message)
+except agilis_ads.RateLimitError as error:
+    print("Slow down for", error.retry_after, "seconds")
+except agilis_ads.AgilisError as error:
+    print("Failed:", error)
+```
+
+## Other SDKs and the MCP server
+
+The same API, in six more languages:
+
+- Node.js and TypeScript: [agilis-ads-node](https://github.com/agilisdating/agilis-ads-node) (npm `@agilisdating/ads`)
+- PHP: [agilis-ads-php](https://github.com/agilisdating/agilis-ads-php) (Packagist `agilisdating/agilis-ads`)
+- .NET: [agilis-ads-dotnet](https://github.com/agilisdating/agilis-ads-dotnet) (NuGet `Agilis.Ads`)
+- Java: [agilis-ads-java](https://github.com/agilisdating/agilis-ads-java) (Maven Central `dating.agilis:agilis-ads`)
+- Go: [agilis-ads-go](https://github.com/agilisdating/agilis-ads-go) (`github.com/agilisdating/agilis-ads-go`)
+- Ruby: [agilis-ads-ruby](https://github.com/agilisdating/agilis-ads-ruby) (RubyGems `agilis-ads`)
+
+To use Agilis from an AI assistant such as Claude or ChatGPT instead, connect the [Agilis MCP server](https://www.agilis.dating/business/developers/mcp).
 
 ## Client options
 
@@ -106,6 +138,7 @@ Each method takes path parameters as arguments and everything else as one dict, 
 | `client.offers.create(params, *, idempotency_key=None, dry_run=False)` | `POST /offers` |
 | `client.offers.list(params=None)` | `GET /offers` |
 | `client.offers.iter_all(params=None)` | every page of `GET /offers` |
+| `client.offers.get(offer_id)` | `GET /offers/{offer_id}` |
 | `client.offers.pause(offer_id)` | `POST /offers/{offer_id}/pause` |
 | `client.offers.resume(offer_id)` | `POST /offers/{offer_id}/resume` |
 | `client.offers.analytics(offer_id, {"interval": "7d"})` | `GET /offers/{offer_id}/analytics` |
@@ -137,6 +170,28 @@ Each method takes path parameters as arguments and everything else as one dict, 
 | `client.webhooks.construct_event(payload, header, secret, tolerance=300)` | verifies a received webhook; no request |
 
 The parameter and response types are in `agilis_ads.types` (for example `OfferCreateParams` and `OfferPage`). The fields and their rules are described in the [API reference](https://www.agilis.dating/api-doc).
+
+### Offers and their results
+
+`offers.get` reads one Offer by its id, with the same fields as an item of `offers.list`. An Offer of another account, or of the other mode, raises `NotFoundError` (`E1`).
+
+```python
+offer = client.offers.get(45)
+print(offer["title"], offer["offer_status"])
+
+results = client.offers.analytics(45, {"interval": "30d"})
+print(results["metrics"]["views"], results["metrics"]["clicks"])
+
+for day in results["by_day"]:  # one entry per day in results["time_zone"], oldest first
+    print(day["date"], day["views"], day["clicks"])
+
+views = results["demographics"]["views"]
+for group in views["groups"]:  # 18 groups: six age groups, each with three genders
+    shown = "hidden" if group["hidden"] else group["count"]
+    print(group["age_group"], group["gender"], shown)
+```
+
+To protect members, an age-and-gender group with fewer than `demographics["min_group_size"]` views (or clicks) is hidden: its `count` is `None` and `hidden` is `True`. `by_gender` and `total` count only the groups shown. Agilis does not know whether a click led to a sale, a booking or a visit.
 
 ### Images and multipart fields
 
@@ -187,7 +242,39 @@ for offer in client.offers.iter_all({"offer_status": "active", "limit": 100}):
 
 `iter_all` is lazy: it fetches the next page only when the loop reaches it.
 
-## Idempotency and retries
+## Idempotency, dry runs and retries
+
+`dry_run=True` checks everything and says what it would cost, without creating anything:
+
+```python
+estimate = client.offers.estimate_price(
+    {
+        "start_datetime": "2027-07-10T08:00:00Z",
+        "end_datetime": "2027-07-12T20:30:00Z",
+        "location": [51.5074, -0.1278],
+        "radius": 10,
+    }
+)
+print(estimate["estimated_cost"], estimate["currency"])
+
+result = client.offers.create(
+    {
+        "category_id": 1,
+        "title": "20% off summer sale",
+        "description": "Discount valid through July",
+        "push_notification_title": "20% off this summer",
+        "push_notification_message": "Show this at the till for 20% off everything.",
+        "url": "https://example.com/offer",
+        "image": "offer.png",
+        "location": [51.5074, -0.1278],
+        "radius": 10,
+        "start_datetime": "2027-07-10T08:00:00Z",
+        "expiry_datetime": "2027-07-12T20:30:00Z",
+        "payment_method": "B",
+    },
+    dry_run=True,
+)
+```
 
 `offers.create` and `events.publish` always send an `Idempotency-Key`: yours if you pass `idempotency_key=`, otherwise a new UUID for that call. The same key is reused on every retry of the call, so a retry never creates a second Offer or Event. Store your own key if you may retry later, for example after a restart.
 
@@ -198,39 +285,6 @@ A request is retried up to `max_retries` times (default 2) when:
 - the API answers HTTP 500, 502, 503 or 504 to a `GET` or `DELETE`, or to a `POST` that carries an `Idempotency-Key`.
 
 Other `POST` and `PATCH` requests are not retried after a 5xx, because the change may already have been made. The wait is the API's `Retry-After` when it sends one; otherwise 0.5 seconds, doubling each time, with ±25% jitter, at most 8 seconds.
-
-## Errors
-
-Every error is an `agilis_ads.AgilisError` with `http_status`, `return_code`, `message`, `body` (the parsed response) and `headers`.
-
-| Error | When |
-|---|---|
-| `AuthenticationError` | HTTP 401 (or no API key) |
-| `agilis_ads.PermissionError` | HTTP 403 |
-| `NotFoundError` | HTTP 404 |
-| `ConflictError` | HTTP 409 |
-| `InvalidRequestError` | HTTP 400 or 422, or HTTP 200 with a `return_code` starting with `E` |
-| `RateLimitError` | HTTP 429; `retry_after` holds the seconds to wait |
-| `ApiError` | HTTP 5xx and anything else unexpected |
-| `agilis_ads.ConnectionError` | no response: the connection failed or timed out |
-| `SignatureVerificationError` | a webhook could not be verified |
-
-`PermissionError` and `ConnectionError` share their names with Python built-ins, so use them through the package (`agilis_ads.PermissionError`) rather than importing them by name.
-
-Some refusals arrive as HTTP 200 with an `E` code, for example `E3` when the balance is too low. They raise `InvalidRequestError` with `http_status` 200. Return codes are scoped to each endpoint; the [API reference](https://www.agilis.dating/api-doc) lists them.
-
-```python
-import agilis_ads
-
-try:
-    client.offers.create(params)
-except agilis_ads.InvalidRequestError as error:
-    print("Refused:", error.return_code, error.message)
-except agilis_ads.RateLimitError as error:
-    print("Slow down for", error.retry_after, "seconds")
-except agilis_ads.AgilisError as error:
-    print("Failed:", error)
-```
 
 ## Webhooks
 
@@ -292,17 +346,10 @@ pytest
 
 `pytest -m integration` runs a short read-only check against the API in Test mode; it needs `AGILIS_TEST_API_KEY` set to a `pk_test_` key and refuses any other.
 
-## Links
-
-- [API reference](https://www.agilis.dating/api-doc) ([Markdown](https://www.agilis.dating/api-doc.md))
-- [OpenAPI document](https://www.agilis.dating/openapi.json)
-- [AsyncAPI document (webhooks)](https://www.agilis.dating/asyncapi.json)
-- [agilis-ads-api](https://github.com/agilisdating/agilis-ads-api): the API's public repository, with examples and a Postman collection
-
 ## Security
 
 See [SECURITY.md](SECURITY.md) to report a problem or if an API key has been exposed.
 
-## License
+## Licence
 
 MIT. See [LICENSE](LICENSE).

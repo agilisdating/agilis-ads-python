@@ -168,6 +168,15 @@ class Offers(_Resource):
         """Every Offer, following ``next_cursor`` from page to page."""
         return _auto_page(lambda q: self.list(cast(OfferListParams, q)), params)
 
+    def get(self, offer_id: Id) -> Offer:
+        """``GET /offers/{offer_id}``: one Offer, in the key's mode.
+
+        The same fields as an item of :meth:`list`. Raises :class:`~agilis_ads.NotFoundError`
+        (``E1``) when there is no such Offer in this key's mode and account.
+        """
+        path = self._client._path("/offers/{}", offer_id)
+        return cast(Offer, self._client._request("GET", path))
+
     def pause(self, offer_id: Id) -> ReturnCodeResult:
         """``POST /offers/{offer_id}/pause``."""
         path = self._client._path("/offers/{}/pause", offer_id)
@@ -179,7 +188,11 @@ class Offers(_Resource):
         return cast(ReturnCodeResult, self._client._request("POST", path))
 
     def analytics(self, offer_id: Id, params: AnalyticsParams) -> OfferAnalytics:
-        """``GET /offers/{offer_id}/analytics``: views and clicks over ``interval``."""
+        """``GET /offers/{offer_id}/analytics``: views and clicks over ``interval``.
+
+        Also ``time_zone``, ``by_day`` (one entry per day, oldest first) and ``demographics``
+        (by age group and gender; a hidden group has ``count`` ``None``).
+        """
         path = self._client._path("/offers/{}/analytics", offer_id)
         return cast(OfferAnalytics, self._client._request("GET", path, query=params))
 
