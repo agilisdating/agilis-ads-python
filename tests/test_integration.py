@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from agilis_ads import Agilis, InvalidRequestError, response_meta
+from agilis_ads import Agilis, InvalidRequestError, NotFoundError, response_meta
 
 from .images import gradient_png
 
@@ -63,6 +63,35 @@ def test_reads(client: Agilis) -> None:
 
     assert "data" in client.webhook_endpoints.list()
     assert "data" in client.webhook_events.list({"limit": 5})
+
+
+def test_readme_quick_start(client: Agilis) -> None:
+    """The calls the README's quick start makes."""
+    result = client.categories.list()
+    assert len(result["categories"]) > 0
+
+
+def test_offer_get_and_analytics(client: Agilis) -> None:
+    offers = client.offers.list({"limit": 1}).get("data") or []
+    if not offers:
+        pytest.skip("the Test organisation has no Offers to read")
+    offer_id = offers[0]["offer_id"]
+    offer = client.offers.get(offer_id)
+    assert offer["offer_id"] == offer_id
+    assert "offer_status" in offer
+
+    analytics = client.offers.analytics(offer_id, {"interval": "7d"})
+    assert "time_zone" in analytics
+    assert sum(day["views"] for day in analytics["by_day"]) == analytics["metrics"]["views"]
+    for split in (analytics["demographics"]["views"], analytics["demographics"]["clicks"]):
+        assert len(split["groups"]) == 18
+        for group in split["groups"]:
+            assert (group["count"] is None) == group["hidden"]
+
+
+def test_offer_get_not_found(client: Agilis) -> None:
+    with pytest.raises(NotFoundError):
+        client.offers.get(2_000_000_000)
 
 
 def test_price_estimate(client: Agilis) -> None:
