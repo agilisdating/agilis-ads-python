@@ -42,6 +42,8 @@ result = client.categories.list()
 print(len(result["categories"]))
 ```
 
+To try paid operations in Test mode, `client.balance.add_test_funds()` adds free test funds to your Test balance. It works with a Test key only and nothing is charged; a Live key gets `agilis_ads.PermissionError` (HTTP 403, `E1`).
+
 The Test-mode integration tests make these same calls on every pull request. More in [`examples/`](examples): a Test-mode tour and a webhook receiver.
 
 ## Live mode
@@ -146,6 +148,7 @@ Each method takes path parameters as arguments and everything else as one dict, 
 | `client.event_categories.list()` | `GET /event-categories` |
 | `client.event_currencies.list()` | `GET /event-currencies` |
 | `client.event_config.get()` | `GET /event-config` |
+| `client.balance.add_test_funds()` | `POST /balance/test-funds` (Test keys only) |
 | `client.events.preview(params=None)` | `POST /events/preview` |
 | `client.events.publish(params, *, idempotency_key=None, dry_run=False)` | `POST /events` |
 | `client.events.list(params=None)` | `GET /events` |

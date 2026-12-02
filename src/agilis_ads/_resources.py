@@ -19,6 +19,7 @@ from typing import (
 from ._multipart import form_parts
 from .types import (
     AnalyticsParams,
+    BalanceTestFundsResult,
     CategoryList,
     Event,
     EventAnalytics,
@@ -67,6 +68,7 @@ if TYPE_CHECKING:
     from ._client import Agilis
 
 __all__ = [
+    "Balance",
     "Categories",
     "EventCategories",
     "EventConfigResource",
@@ -220,6 +222,16 @@ class EventConfigResource(_Resource):
     def get(self) -> EventConfig:
         """``GET /event-config``: the listing fee, your balance and the image rules."""
         return cast(EventConfig, self._client._request("GET", "/event-config"))
+
+
+class Balance(_Resource):
+    def add_test_funds(self) -> BalanceTestFundsResult:
+        """``POST /balance/test-funds``: add free test funds to your Test balance.
+
+        Test keys only: nothing is charged and a Live balance is never changed. A Live
+        key gets :class:`~agilis_ads.PermissionError` (HTTP 403, ``E1``).
+        """
+        return cast(BalanceTestFundsResult, self._client._request("POST", "/balance/test-funds"))
 
 
 class Events(_Resource):

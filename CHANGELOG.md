@@ -2,6 +2,12 @@
 
 All notable changes to this package are listed here. It follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `balance.add_test_funds()`: add test funds to your Test balance (`POST /balance/test-funds`). Test keys only; nothing is charged. A Live key gets `agilis_ads.PermissionError` (HTTP 403, `E1`). New type `BalanceTestFundsResult`.
+
 ## 0.2.0 (29 November 2026)
 
 ### Added

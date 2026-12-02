@@ -20,6 +20,7 @@ __all__ = [
     "AgeGroup",
     "AnalyticsInterval",
     "AnalyticsParams",
+    "BalanceTestFundsResult",
     "ButtonPreset",
     "Category",
     "CategoryList",
@@ -368,6 +369,17 @@ class EventCategoryList(TypedDict, total=False):
 
 class EventCurrencyList(TypedDict, total=False):
     currencies: List[str]
+
+
+class BalanceTestFundsResult(TypedDict, total=False):
+    """The response of ``balance.add_test_funds`` (Test keys only)."""
+
+    return_code: str
+    amount_added: float
+    currency: str
+    balance: float
+    organisation_balance: float
+    message: str
 
 
 class EventImageRules(TypedDict, total=False):

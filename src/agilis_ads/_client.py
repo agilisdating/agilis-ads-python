@@ -25,6 +25,7 @@ from ._errors import (
 )
 from ._multipart import Part, encode_multipart
 from ._resources import (
+    Balance,
     Categories,
     EventCategories,
     EventConfigResource,
@@ -124,6 +125,7 @@ class Agilis:
     event_categories: EventCategories
     event_currencies: EventCurrencies
     event_config: EventConfigResource
+    balance: Balance
     events: Events
     webhook_endpoints: WebhookEndpoints
     webhook_events: WebhookEvents
@@ -166,6 +168,7 @@ class Agilis:
         self.event_categories = EventCategories(self)
         self.event_currencies = EventCurrencies(self)
         self.event_config = EventConfigResource(self)
+        self.balance = Balance(self)
         self.events = Events(self)
         self.webhook_endpoints = WebhookEndpoints(self)
         self.webhook_events = WebhookEvents(self)
