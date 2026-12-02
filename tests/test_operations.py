@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 import pytest
 
+import agilis_ads
 from agilis_ads import Agilis, NotFoundError, __version__
 
 from .conftest import FakeApi, file_parts, form_fields, json_body
@@ -65,6 +66,13 @@ SIMPLE_OPERATIONS: list[tuple[str, Call, str, str, dict[str, str]]] = [
         {},
     ),
     ("event_config.get", lambda c: c.event_config.get(), "GET", "/event-config", {}),
+    (
+        "balance.add_test_funds",
+        lambda c: c.balance.add_test_funds(),
+        "POST",
+        "/balance/test-funds",
+        {},
+    ),
     (
         "events.list",
         lambda c: c.events.list({"event_status": "upcoming", "owner_user_id": 41}),
@@ -247,10 +255,15 @@ def test_json_operation(
     assert json_body(request) == body
 
 
+# Operations the SDK has before they are in the published OpenAPI document.
+NOT_YET_IN_OPENAPI = {"balance.add_test_funds"}
+
+
 def test_every_operation_is_covered() -> None:
     names = {op[0].split(" ")[0] for op in SIMPLE_OPERATIONS + JSON_OPERATIONS}
     names |= {"offers.create", "events.preview", "events.publish", "events.edit"}
-    assert len(names) == 32  # every operation in the OpenAPI document
+    assert names >= NOT_YET_IN_OPENAPI
+    assert len(names - NOT_YET_IN_OPENAPI) == 32  # every operation in the OpenAPI document
 
 
 def test_common_headers(client: Agilis, api: FakeApi) -> None:
@@ -500,6 +513,55 @@ def test_offers_get_not_found(client: Agilis, api: FakeApi) -> None:
     with pytest.raises(NotFoundError) as caught:
         client.offers.get(999)
     assert caught.value.return_code == "E1"
+
+
+def test_balance_add_test_funds(client: Agilis, api: FakeApi) -> None:
+    api.add(
+        httpx.Response(
+            200,
+            json={
+                "return_code": "S1",
+                "amount_added": 100,
+                "currency": "GBP",
+                "balance": 2391.22,
+                "organisation_balance": 2391.22,
+                "message": "Test funds added. Nothing was charged.",
+            },
+        )
+    )
+    result = client.balance.add_test_funds()
+    request = api.last
+    assert request.method == "POST"
+    assert request.url.path == "/balance/test-funds"
+    assert dict(request.url.params) == {}
+    assert request.content == b""
+    assert "idempotency-key" not in request.headers
+    assert request.headers["x-api-key"] == "pk_test_0123456789abcdefSECRET"
+    assert result["return_code"] == "S1"
+    assert result["amount_added"] == 100
+    assert result["currency"] == "GBP"
+    assert result["balance"] == 2391.22
+    assert result["organisation_balance"] == 2391.22
+    assert result["message"] == "Test funds added. Nothing was charged."
+
+
+def test_balance_add_test_funds_with_live_key(
+    make_client: Callable[..., Agilis], api: FakeApi
+) -> None:
+    client = make_client("pk_live_abc")
+    message = (
+        "Test funds can only be added with a Test key. "
+        "Live balances are topped up in the Ad Portal."
+    )
+    api.add(httpx.Response(403, json={"return_code": "E1", "message": message}))
+    with pytest.raises(agilis_ads.PermissionError) as caught:
+        client.balance.add_test_funds()
+    assert api.last.method == "POST"
+    assert api.last.url.path == "/balance/test-funds"
+    assert len(api.requests) == 1  # a 403 is not retried
+    assert caught.value.http_status == 403
+    assert caught.value.return_code == "E1"
+    assert caught.value.message == message
 
 
 def _split(groups: list[dict[str, Any]], total: int, hidden: bool) -> dict[str, Any]:
