@@ -255,15 +255,10 @@ def test_json_operation(
     assert json_body(request) == body
 
 
-# Operations the SDK has before they are in the published OpenAPI document.
-NOT_YET_IN_OPENAPI = {"balance.add_test_funds"}
-
-
 def test_every_operation_is_covered() -> None:
     names = {op[0].split(" ")[0] for op in SIMPLE_OPERATIONS + JSON_OPERATIONS}
     names |= {"offers.create", "events.preview", "events.publish", "events.edit"}
-    assert names >= NOT_YET_IN_OPENAPI
-    assert len(names - NOT_YET_IN_OPENAPI) == 32  # every operation in the OpenAPI document
+    assert len(names) == 33  # every operation in the OpenAPI document
 
 
 def test_common_headers(client: Agilis, api: FakeApi) -> None:
