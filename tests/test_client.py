@@ -192,7 +192,7 @@ def test_unsupported_form_value(client: Agilis) -> None:
 
 
 def test_version() -> None:
-    assert agilis_ads.__version__ == "0.2.0"
+    assert agilis_ads.__version__ == "0.3.0"
 
 
 def test_requests_send_no_body_when_none(make_client: Callable[..., Agilis], api: FakeApi) -> None:
